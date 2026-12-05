@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0](https://github.com/hugvit/birta/compare/v0.22.0...v0.23.0) - 2026-12-05
+
+### Added
+
+- *(viewer)* show agent notes in their own colour, dismissable
+- *(annotations)* add agent notes from the command line
+
+### Fixed
+
+- *(viewer)* keep reader highlights and clicks above agent notes
+- *(core)* drop a raw target that names a window, which would give it an opener
+- re-scroll on load only when the hash also names a page element
+- *(core)* keep a note's elements from taking focus, tab order, task toggles or the opener
+- land a hash on the note's element after the browser's own scroll
+- contain the note's article and land #name links on user-content ids
+- *(core)* drop popover and invoker attributes and prefix note ids with user-content-
+
+### Other
+
+- keep a fixed note element off the agent notes in the side list
+- Merge remote-tracking branch 'origin/main' into fix-raw-html-attributes
+- say a note can blow up its own task checkbox inside its article
+- say what an unbalanced note can do to a static export, and that cursor images escape the article
+- *(annotations)* address review of agent notes
+- describe what a note's raw HTML can no longer reach and the user-content- ids
+- cover overlays, popovers, id references and heading links in a note
+
 ## [0.22.0](https://github.com/hugvit/birta/compare/v0.21.0...v0.22.0) - 2026-12-05
 
 ### Fixed

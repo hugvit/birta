@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1](https://github.com/hugvit/birta/compare/birta-core-v0.5.0...birta-core-v0.5.1) - 2026-12-05
+
+### Added
+
+- *(core)* add changed_ranges for word-level text changes
+
+### Fixed
+
+- *(core)* drop a raw target that names a window, which would give it an opener
+- *(core)* keep a note's elements from taking focus, tab order, task toggles or the opener
+- *(core)* read raw HTML in linear time and keep SVG animations on the note's own elements
+- contain the note's article and land #name links on user-content ids
+- *(core)* drop popover and invoker attributes and prefix note ids with user-content-
+
+### Other
+
+- Merge remote-tracking branch 'origin/main' into fix-raw-html-attributes
+- *(annotations)* address review of agent notes
+
 ## [0.5.0](https://github.com/hugvit/birta/compare/birta-core-v0.4.2...birta-core-v0.5.0) - 2026-12-05
 
 ### Fixed

@@ -614,3 +614,23 @@ fn note_flags_need_a_file_and_each_other() {
         env.birta().args(args).assert().failure();
     }
 }
+
+#[test]
+fn an_unknown_kind_is_listed_as_unknown() {
+    let env = Env::new();
+    let note = env.note.to_str().unwrap();
+    env.annotate(Kind::Comment, "lazy dog", "why");
+    let file = env.store().state_file(&env.note);
+    let state = std::fs::read_to_string(&file)
+        .unwrap()
+        .replace("\"comment\": \"why\"", "\"comment\": \"\"")
+        .replace("\"kind\": \"comment\"", "\"kind\": \"question\"");
+    std::fs::write(&file, state).unwrap();
+    env.birta()
+        .args(["--annotations", note])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("[question (unknown kind)]"));
+    let listed = env.json(&["--annotations", note, "--json"]);
+    assert_eq!(listed["annotations"][0]["kind"], "question");
+}

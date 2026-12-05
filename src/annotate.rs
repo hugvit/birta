@@ -78,11 +78,17 @@ pub(crate) async fn add(
         Ok(new) => new,
         Err(refused) => return refused.into_response(),
     };
-    if new.kind == Kind::Note {
-        return refusal(
-            StatusCode::FORBIDDEN,
-            "notes are made from the command line only",
-        );
+    match new.kind {
+        Kind::Comment | Kind::Delete => {}
+        Kind::Note => {
+            return refusal(
+                StatusCode::FORBIDDEN,
+                "notes are made from the command line only",
+            );
+        }
+        Kind::Other(_) => {
+            return refusal(StatusCode::BAD_REQUEST, "not a valid annotation request");
+        }
     }
     if new.lines.start == 0 || new.lines.end < new.lines.start {
         return refusal(
@@ -298,6 +304,7 @@ fn error_response(e: Error) -> Response {
         | Error::BadSelection
         | Error::EmptyComment
         | Error::NoteFromPage
+        | Error::UnknownKind
         | Error::NoSuchId(_)
         | Error::NotANote(_)
         | Error::NoSnapshot => StatusCode::BAD_REQUEST,

@@ -574,7 +574,7 @@ fn reads_a_v1_state_file() {
     let state = store.state(&path).unwrap().unwrap();
     assert_eq!(state.next_id, 3);
     let a = &state.annotations[0];
-    assert_eq!((a.id, a.kind), (2, Kind::Delete));
+    assert_eq!((a.id, &a.kind), (2, &Kind::Delete));
     assert_eq!(a.range, Some(Span { start: 19, end: 28 }));
     assert_eq!(&SOURCE[19..28], a.quote);
     assert_eq!(at(SOURCE, a).status, Status::Anchored);
@@ -820,4 +820,60 @@ fn an_old_snapshot_is_deleted_with_a_state_file_that_held_only_it() {
         Err(Error::NoSnapshot)
     ));
     assert_eq!(store.state(&other).unwrap().unwrap().annotations.len(), 1);
+}
+
+#[test]
+fn an_unknown_kind_is_read_listed_and_kept_on_rewrite() {
+    let (_tmp, store, path) = setup();
+    fs::create_dir_all(store.dir()).unwrap();
+    let state = v1_state(&path).replace("\"kind\":\"delete\"", "\"kind\":\"question\"");
+    assert!(
+        state.contains("question"),
+        "the fixture names its kind as expected"
+    );
+    fs::write(store.state_file(&path), state).unwrap();
+
+    let read = store.state(&path).unwrap().unwrap();
+    assert_eq!(read.annotations[0].kind, Kind::Other("question".into()));
+    assert_eq!(at(SOURCE, &read.annotations[0]).status, Status::Anchored);
+
+    // Another annotation's change rewrites the file without touching the unknown one
+    let added = add(&store, &path, SOURCE, 3..=3, "dog").unwrap();
+    store.clear(&path, Some(&[added.id])).unwrap();
+    let raw: serde_json::Value =
+        serde_json::from_slice(&fs::read(store.state_file(&path)).unwrap()).unwrap();
+    assert_eq!(raw["annotations"][0]["kind"], "question");
+    assert_eq!(raw["annotations"][0]["colour"], "red");
+}
+
+#[test]
+fn the_page_cannot_add_an_unknown_kind() {
+    let (_tmp, store, path) = setup();
+    let mut other = request(SOURCE, 3..=3, "fox");
+    other.kind = Kind::Other("question".into());
+    assert!(matches!(
+        store.add(&path, SOURCE, &RenderOptions::default(), &other),
+        Err(Error::UnknownKind)
+    ));
+}
+
+#[test]
+fn an_unknown_approximate_reason_is_read_and_kept_on_rewrite() {
+    let (_tmp, store, path) = setup();
+    fs::create_dir_all(store.dir()).unwrap();
+    let state = v1_state(&path).replace("\"approximate\":null", "\"approximate\":\"guessed\"");
+    assert!(
+        state.contains("guessed"),
+        "the fixture names its reason as expected"
+    );
+    fs::write(store.state_file(&path), state).unwrap();
+    let read = store.state(&path).unwrap().unwrap();
+    assert_eq!(
+        read.annotations[0].approximate,
+        Some(Approx::Other("guessed".into()))
+    );
+    add(&store, &path, SOURCE, 3..=3, "dog").unwrap();
+    let raw: serde_json::Value =
+        serde_json::from_slice(&fs::read(store.state_file(&path)).unwrap()).unwrap();
+    assert_eq!(raw["annotations"][0]["approximate"], "guessed");
 }

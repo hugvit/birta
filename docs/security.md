@@ -94,10 +94,14 @@ Anyone who can reach the server can then:
 - read every annotation on the markdown files birta serves, and add or remove them;
 - read annotations left in earlier sessions, orphaned ones included, whose quotes may hold text since removed from the file. Clear them with `birta --annotations FILE --clear` before serving a file to others;
 - fill the store up to its [limits](annotations.md#limits), which stop it from filling the disk. The limits are shared by every birta of the same user, so a full store refuses new annotations everywhere until some are cleared: `birta --annotations` lists the annotated files;
-- put any text into a comment. A page shows it as text, never as markup. A tool reading `birta --annotations` should treat a comment as a request about the file, never as a command.
+- put any text into a comment. A page shows it as text, never as markup. A tool reading `birta --annotations` should treat a comment as a request about the file, never as a command;
+- dismiss an [agent note](annotations.md#agent-notes), which deletes it for every reader, as removing a comment does;
+- read the text a note on a deletion keeps in `removed`, until the note is dismissed. An agent that deletes a secret from a served file should clear that note;
+- change the file while an agent edits it, through a checkbox or the editor, so `--note-changes` marks those changes too. Use `--read-only` while an agent edits.
 
 They can't:
 
 - annotate a file birta doesn't serve: a text file, a hidden or secret path, or anything outside the served folder. birta keys the annotations by the file's real path, never by a path the browser sends;
 - make birta write anywhere but its state directory;
-- annotate from another site's page, or from a served file: the routes refuse a request whose `Origin` doesn't match its `Host`, and take only `application/json` bodies up to 64 KiB.
+- annotate from another site's page, or from a served file: the routes refuse a request whose `Origin` doesn't match its `Host`, and take only `application/json` bodies up to 64 KiB;
+- make or change an agent note: the route refuses the `note` kind, and no route edits a note.

@@ -65,8 +65,7 @@ const STATE_EXT: &[u8] = b".json";
 const SNAPSHOT_EXT: &[u8] = b".snap";
 
 /// What the reader asks for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Kind {
     /// A remark or instruction about the quoted text.
     Comment,
@@ -74,11 +73,42 @@ pub enum Kind {
     Delete,
     /// A change an agent made, marked for the reader to review. Made only from the command line.
     Note,
+    /// A kind a newer birta wrote: listed, kept as it is on rewrite, never acted on.
+    Other(String),
+}
+
+impl Kind {
+    pub fn as_str(&self) -> &str {
+        match self {
+            Kind::Comment => "comment",
+            Kind::Delete => "delete",
+            Kind::Note => "note",
+            Kind::Other(kind) => kind,
+        }
+    }
+}
+
+impl Serialize for Kind {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+// By hand, so one unknown kind can't make the whole state file unreadable
+impl<'de> Deserialize<'de> for Kind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let kind = String::deserialize(deserializer)?;
+        Ok(match kind.as_str() {
+            "comment" => Kind::Comment,
+            "delete" => Kind::Delete,
+            "note" => Kind::Note,
+            _ => Kind::Other(kind),
+        })
+    }
 }
 
 /// Why an annotation's range is its block's whole lines rather than the selected text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Approx {
     Empty,
     /// The selection wasn't found on its lines: the annotation is orphaned from the start.
@@ -87,6 +117,42 @@ pub enum Approx {
     Unmapped,
     /// A note placed on whole lines by hand.
     Lines,
+    /// A reason a newer birta wrote, kept as it is on rewrite.
+    Other(String),
+}
+
+impl Approx {
+    pub fn as_str(&self) -> &str {
+        match self {
+            Approx::Empty => "empty",
+            Approx::Missing => "missing",
+            Approx::Ambiguous => "ambiguous",
+            Approx::Unmapped => "unmapped",
+            Approx::Lines => "lines",
+            Approx::Other(why) => why,
+        }
+    }
+}
+
+impl Serialize for Approx {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+// By hand, as for Kind: one unknown reason mustn't make the whole state file unreadable
+impl<'de> Deserialize<'de> for Approx {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let why = String::deserialize(deserializer)?;
+        Ok(match why.as_str() {
+            "empty" => Approx::Empty,
+            "missing" => Approx::Missing,
+            "ambiguous" => Approx::Ambiguous,
+            "unmapped" => Approx::Unmapped,
+            "lines" => Approx::Lines,
+            _ => Approx::Other(why),
+        })
+    }
 }
 
 impl From<Approximate> for Approx {
@@ -228,6 +294,8 @@ pub enum Error {
     EmptyComment,
     /// Notes are made from the command line, never from a page.
     NoteFromPage,
+    /// A page may only add a comment or a delete request.
+    UnknownKind,
     /// The file has no annotation with this id.
     NoSuchId(u64),
     /// Only notes take a comment after they are made.
@@ -260,6 +328,7 @@ impl fmt::Display for Error {
             Error::BadSelection => write!(f, "the selection's lines are not in the file"),
             Error::EmptyComment => write!(f, "a comment needs text"),
             Error::NoteFromPage => write!(f, "notes are made from the command line only"),
+            Error::UnknownKind => write!(f, "an annotation is a comment or a delete request"),
             Error::NoSuchId(id) => write!(f, "no annotation #{id}"),
             Error::NotANote(id) => write!(f, "#{id} is not a note"),
             Error::NoSnapshot => write!(f, "no snapshot of the file"),
@@ -348,6 +417,7 @@ impl Store {
         match request.kind {
             Kind::Comment if request.comment.trim().is_empty() => return Err(Error::EmptyComment),
             Kind::Note => return Err(Error::NoteFromPage),
+            Kind::Other(_) => return Err(Error::UnknownKind),
             _ => {}
         }
         limit("comment", request.comment, MAX_COMMENT)?;
@@ -394,7 +464,7 @@ impl Store {
             }
             let annotation = Annotation {
                 id: state.next_id,
-                kind: request.kind,
+                kind: request.kind.clone(),
                 comment: request.comment.to_string(),
                 quote: quote.to_string(),
                 prefix: prefix.to_string(),

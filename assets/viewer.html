@@ -1309,7 +1309,8 @@
         var code = sourceView.querySelector('.source-code code');
         var source = code ? code.textContent : null;
         annotations.forEach(function(a) {
-          if (a.status === 'orphaned') return;
+          // A kind from a newer birta is listed, never highlighted as something it may not be
+          if (a.status === 'orphaned' || !isKnown(a.kind)) return;
           var found = [renderedRange(a, source), rawRange(a)].filter(Boolean);
           if (!found.length) return;
           ranges[a.id] = found;
@@ -1355,6 +1356,7 @@
       }
 
       var KIND_LABELS = { comment: 'Comment', delete: 'Delete', note: 'Note' };
+      function isKnown(kind) { return Object.prototype.hasOwnProperty.call(KIND_LABELS, kind); }
 
       // Notes are an agent's and read-only here: they can be dismissed, never edited
       function listItem(a) {
@@ -1362,7 +1364,7 @@
         var item = el('li', 'annotation-item' + (a.id === activeId ? ' active' : ''));
         item.setAttribute('data-id', String(a.id));
         var meta = el('div', 'annotation-meta');
-        meta.appendChild(el('span', 'annotation-label kind-' + a.kind, KIND_LABELS[a.kind] || 'Comment'));
+        meta.appendChild(el('span', 'annotation-label' + (isKnown(a.kind) ? ' kind-' + a.kind : ''), isKnown(a.kind) ? KIND_LABELS[a.kind] : a.kind + ' (unknown kind)'));
         if (a.lines) {
           meta.appendChild(el('span', 'annotation-line',
             a.lines.start === a.lines.end ? 'L' + a.lines.start : 'L' + a.lines.start + '–' + a.lines.end));

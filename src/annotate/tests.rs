@@ -620,3 +620,13 @@ async fn notes_are_listed_with_their_kind_and_deleted_text() {
     assert_eq!(dismissed.status(), StatusCode::OK);
     assert_eq!(json_of(dismissed).await["annotations"], json!([]));
 }
+
+#[tokio::test]
+async fn the_page_cannot_post_an_unknown_kind() {
+    let f = fixture(true, false);
+    let mut other = new_comment(&rev(NOTE));
+    other["kind"] = json!("question");
+    let refused = send(&f.state, request(Method::POST, "notes.md", Some(&other))).await;
+    assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
+    assert!(files_in(&f.store_dir).is_empty());
+}

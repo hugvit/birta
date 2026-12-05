@@ -302,7 +302,7 @@ struct FileJson<'a> {
 #[derive(Serialize)]
 struct AnnotationJson<'a> {
     id: u64,
-    kind: Kind,
+    kind: &'a Kind,
     comment: &'a str,
     status: Status,
     range: Option<Span>,
@@ -311,7 +311,7 @@ struct AnnotationJson<'a> {
     prefix: &'a str,
     suffix: &'a str,
     rendered_quote: &'a str,
-    approximate: Option<Approx>,
+    approximate: Option<&'a Approx>,
     annotated_rev: &'a str,
     created: u64,
     removed: Option<&'a str>,
@@ -320,7 +320,7 @@ struct AnnotationJson<'a> {
 fn annotation_json<'a>(a: &'a Annotation, at: &Anchor) -> AnnotationJson<'a> {
     AnnotationJson {
         id: a.id,
-        kind: a.kind,
+        kind: &a.kind,
         comment: &a.comment,
         status: at.status,
         range: at.range,
@@ -329,7 +329,7 @@ fn annotation_json<'a>(a: &'a Annotation, at: &Anchor) -> AnnotationJson<'a> {
         prefix: &a.prefix,
         suffix: &a.suffix,
         rendered_quote: &a.rendered_quote,
-        approximate: a.approximate,
+        approximate: a.approximate.as_ref(),
         annotated_rev: &a.rev,
         created: a.created,
         removed: a.removed.as_deref(),
@@ -385,10 +385,9 @@ fn list_one(
 
 /// One annotation as the text listing shows it.
 fn listing_line(a: &Annotation, at: &Anchor) -> String {
-    let kind = match a.kind {
-        Kind::Comment => "comment",
-        Kind::Delete => "delete",
-        Kind::Note => "note",
+    let kind = match &a.kind {
+        Kind::Other(kind) => format!("{} (unknown kind)", shown(kind, 20)),
+        kind => kind.as_str().to_string(),
     };
     let place = match (at.status, at.lines) {
         (Status::Orphaned, _) | (_, None) => "orphaned".to_string(),
